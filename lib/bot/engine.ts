@@ -29,8 +29,6 @@ import {
   walletInfo,
 } from './executor'
 
-import { fetchPositions } from '@/lib/aave/indexer'
-
 const DEFAULT_CONFIG: BotConfig = {
   mode: 'shadow',
   minProfitUsd: 25,
@@ -123,15 +121,22 @@ export async function tick() {
   const REFRESH_EVERY = 10
   try {
     if (s.ticks === 1 || s.ticks - s.lastIndexRefreshTick >= REFRESH_EVERY) {
-      const fetched = await fetchPositions(s.config.chainId, s.config)
-      if (fetched && fetched.length > 0) {
-        s.positions = fetched
-        s.lastIndexRefreshTick = s.ticks
-        log('info', 'index', `Indexed ${fetched.length} borrower accounts from on-chain/subgraph.`)
-      } else if (s.positions.length === 0) {
-        // keep seeded fallback if nothing fetched
-        s.positions = seedPositions()
-        log('info', 'index', `Using seeded positions fallback: ${s.positions.length} accounts.`)
+      // dynamic import to avoid build-time bundling issues in Next/Vercel
+      try {
+        const idx = await import('@/lib/aave/indexer')
+        if (idx && typeof idx.fetchPositions === 'function') {
+          const fetched = await idx.fetchPositions(s.config.chainId, s.config)
+          if (fetched && fetched.length > 0) {
+            s.positions = fetched
+            s.lastIndexRefreshTick = s.ticks
+            log('info', 'index', `Indexed ${fetched.length} borrower accounts from on-chain/subgraph.`)
+          } else if (s.positions.length === 0) {
+            s.positions = seedPositions()
+            log('info', 'index', `Using seeded positions fallback: ${s.positions.length} accounts.`)
+          }
+        }
+      } catch (err) {
+        log('warn', 'index', `Index dynamic import failed: ${(err as Error).message}`)
       }
     }
   } catch (err) {
