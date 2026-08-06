@@ -1,6 +1,5 @@
 import pLimit from 'p-limit'
 import LRU from 'lru-cache'
-import { GraphQLClient, gql } from 'graphql-request'
 import { publicClientFor } from '@/lib/bot/executor'
 import { AAVE_MARKETS, RESERVE_BY_SYMBOL } from './constants'
 import { reserve } from './math'
@@ -33,7 +32,9 @@ async function fetchPriceSnapshot(chainId: number) {
 /**
  * Fetch positions from a subgraph. The query targets common Aave v3 subgraph
  * schemas. If the schema differs the call will throw and the caller should
- * fallback to other strategies.
+ * fallback to other strategies. Uses dynamic import for graphql-request so
+ * builds without that dependency succeed; if graphql-request is unavailable
+ * the function will return an empty array and allow fallback paths.
  */
 export async function fetchFromSubgraph(
   url: string,
@@ -41,6 +42,20 @@ export async function fetchFromSubgraph(
   threshold = 1.15,
   first = 500,
 ): Promise<Position[]> {
+  // Dynamic import so missing dependency doesn't break the Next.js build.
+  let GraphQLClient: any
+  let gql: any
+  try {
+    const mod = await import('graphql-request')
+    GraphQLClient = mod.GraphQLClient
+    gql = mod.gql
+  } catch (err) {
+    // graphql-request not installed at runtime — skip subgraph path.
+    // eslint-disable-next-line no-console
+    console.warn('graphql-request not available; skipping subgraph fetch')
+    return []
+  }
+
   const client = new GraphQLClient(url)
 
   const query = gql`
