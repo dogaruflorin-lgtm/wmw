@@ -1,0 +1,138 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@theme inline {
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+
+  --color-signal-safe: var(--signal-safe);
+  --color-signal-warn: var(--signal-warn);
+  --color-signal-danger: var(--signal-danger);
+  --color-grid-line: var(--grid-line);
+
+  --font-sans: 'Geist', 'Geist Fallback', ui-sans-serif, system-ui;
+  --font-mono: 'Geist Mono', 'Geist Mono Fallback', ui-monospace, monospace;
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+/*
+  Single dark instrument-panel theme.
+  Neutrals: background / card / foreground / muted-foreground (deep slate-indigo -> pale ice)
+  Primary signal: amber  (risk, liquidation, action)
+  Accent signal:  teal   (healthy, confirmed)
+*/
+:root {
+  color-scheme: dark;
+
+  --background: oklch(0.168 0.019 264);
+  --foreground: oklch(0.945 0.006 250);
+
+  --card: oklch(0.212 0.021 264);
+  --card-foreground: oklch(0.945 0.006 250);
+
+  --popover: oklch(0.212 0.021 264);
+  --popover-foreground: oklch(0.945 0.006 250);
+
+  --primary: oklch(0.79 0.155 74);
+  --primary-foreground: oklch(0.18 0.03 70);
+
+  --secondary: oklch(0.262 0.022 264);
+  --secondary-foreground: oklch(0.945 0.006 250);
+
+  --muted: oklch(0.248 0.02 264);
+  --muted-foreground: oklch(0.645 0.018 258);
+
+  --accent: oklch(0.72 0.108 192);
+  --accent-foreground: oklch(0.18 0.03 200);
+
+  --destructive: oklch(0.615 0.198 22);
+  --destructive-foreground: oklch(0.97 0.01 20);
+
+  --border: oklch(0.315 0.022 264);
+  --input: oklch(0.288 0.022 264);
+  --ring: oklch(0.79 0.155 74);
+
+  --signal-safe: oklch(0.72 0.108 192);
+  --signal-warn: oklch(0.79 0.155 74);
+  --signal-danger: oklch(0.615 0.198 22);
+  --grid-line: oklch(0.315 0.022 264 / 55%);
+
+  --radius: 0.25rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: 'ss01', 'cv01';
+  }
+  /* tabular numerics everywhere data is shown */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  /* faint engineering grid, used once behind the header */
+  .bg-blueprint {
+    background-image: linear-gradient(
+        to right,
+        var(--grid-line) 1px,
+        transparent 1px
+      ),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  @keyframes pulse-ring {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.35;
+      transform: scale(1.6);
+    }
+  }
+  .animate-pulse-ring {
+    animation: pulse-ring 1.8s ease-in-out infinite;
+  }
+
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
+  .animate-sweep {
+    animation: sweep 1.6s linear infinite;
+  }
+}
