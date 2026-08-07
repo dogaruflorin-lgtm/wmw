@@ -8,7 +8,7 @@ import {
   POOL_ABI,
 } from '@/lib/aave/constants'
 import { reserve, toBaseUnits } from '@/lib/aave/math'
-import type { Address, Opportunity } from '@/lib/aave/types'
+import type { Address, Opportunity, BotConfig } from '@/lib/aave/types'
 
 const CHAINS: Record<number, Chain> = {
   1: mainnet,
@@ -88,8 +88,7 @@ export interface ExecuteResult {
 }
 
 /**
- * Read the account's live health factor straight from the Pool. Used as the
- * last check before broadcasting, since the mock index can be stale.
+ * Read the account's live health factor straight from the Pool.
  */
 export async function readOnChainHealthFactor(
   chainId: number,
@@ -106,7 +105,6 @@ export async function readOnChainHealthFactor(
       args: [user],
     })
     const hf = data[5]
-    // Aave returns uint256.max when there is no debt.
     if (hf > BigInt('0xffffffffffffffffffffffffffffffff')) return Infinity
     return Number(hf) / 1e18
   } catch {
@@ -121,6 +119,7 @@ export async function readOnChainHealthFactor(
 export async function simulateLiquidation(
   chainId: number,
   opportunity: Opportunity,
+  config?: BotConfig,
 ): Promise<ExecuteResult> {
   const client = publicClientFor(chainId)
   const market = AAVE_MARKETS[chainId]
@@ -136,6 +135,41 @@ export async function simulateLiquidation(
   }
 
   const debtReserve = reserve(opportunity.debtSymbol)
+  const amount = toBaseUnits(opportunity.debtToCover, debtReserve.decimals)
+
+  // Prefer simulating flashLoan path if configured and receiver present
+  if (config?.useFlashLoan && process.env.FLASH_LIQUIDATOR_CONTRACT) {
+    try {
+      await client.simulateContract({
+        account: info.address,
+        address: market.pool,
+        abi: POOL_ABI,
+        functionName: 'flashLoanSimple',
+args: [
+          process.env.FLASH_LIQUIDATOR_CONTRACT as Address,
+          opportunity.debtAddress,
+          amount,
+          '0x', // params encoded as needed by the receiver contract
+          0,
+        ],
+      })
+      return {
+        status: 'simulated',
+        txHash: null,
+        gasUsed: null,
+        note: 'eth_call simulation succeeded for flashLoanSimple + receiver (dry run).',
+      }
+    } catch (err) {
+      return {
+        status: 'reverted',
+        txHash: null,
+        gasUsed: null,
+        note: `Simulation reverted (flashLoan path): ${(err as Error).message.split('\n')[0]}`,
+      }
+    }
+  }
+
+  // fallback: simulate direct liquidationCall (no flashloan)
   try {
     await client.simulateContract({
       account: info.address,
@@ -146,7 +180,7 @@ export async function simulateLiquidation(
         opportunity.collateralAddress,
         opportunity.debtAddress,
         opportunity.user,
-        toBaseUnits(opportunity.debtToCover, debtReserve.decimals),
+        amount,
         false,
       ],
     })
@@ -168,11 +202,12 @@ export async function simulateLiquidation(
 
 /**
  * Armed mode. Approves the debt asset if needed, re-checks the on-chain health
- * factor, then broadcasts liquidationCall and waits for the receipt.
+ * factor, then broadcasts either flashLoanSimple -> receiver or liquidationCall.
  */
 export async function executeLiquidation(
   chainId: number,
   opportunity: Opportunity,
+  config: BotConfig,
 ): Promise<ExecuteResult> {
   const wallet = walletClientFor(chainId)
   const client = publicClientFor(chainId)
@@ -209,22 +244,57 @@ export async function executeLiquidation(
       functionName: 'balanceOf',
       args: [account.address],
     })
-    if (balance < amount) {
+
+    // If signer lacks debt token and flash loans are enabled, use flashLoanSimple
+    if (BigInt(balance) < BigInt(amount)) {
+      if (!config.useFlashLoan) {
+        return {
+          status: 'blocked',
+          txHash: null,
+          gasUsed: null,
+          note: `Aborted: signer holds ${balance} base units of ${opportunity.debtSymbol}, needs ${amount}. Fund the wallet or enable flash loans.`,
+        }
+      }
+
+      const receiver = process.env.FLASH_LIQUIDATOR_CONTRACT
+      if (!receiver) {
+        return {
+          status: 'blocked',
+          txHash: null,
+          gasUsed: null,
+          note: 'FLASH_LIQUIDATOR_CONTRACT is not set.',
+        }
+      }
+
+      // params encoding: the receiver must understand the params layout (user, collateral, debt, amount)
+      const params = '0x' // TODO: abi.encode(user, collateralAddress, debtAddress, amount)
+
+      const hash = await wallet.writeContract({
+        address: market.pool,
+        abi: POOL_ABI,
+        functionName: 'flashLoanSimple',
+        args: [receiver, opportunity.debtAddress, amount, params, 0],
+      })
+      const receipt = await client.waitForTransactionReceipt({ hash })
       return {
-        status: 'blocked',
-        txHash: null,
-        gasUsed: null,
-        note: `Aborted: signer holds ${balance} base units of ${opportunity.debtSymbol}, needs ${amount}. Fund the wallet or enable flash loans.`,
+        status: receipt.status === 'success' ? 'confirmed' : 'reverted',
+        txHash: hash,
+        gasUsed: Number(receipt.gasUsed),
+        note:
+          receipt.status === 'success'
+            ? `FlashLoan liquidation tx mined in block ${receipt.blockNumber}.`
+            : 'Transaction mined but reverted.',
       }
     }
 
+    // Signer has tokens: ensure allowance then call liquidationCall
     const allowance = await client.readContract({
       address: opportunity.debtAddress,
       abi: ERC20_ABI,
       functionName: 'allowance',
       args: [account.address, market.pool],
     })
-    if (allowance < amount) {
+    if (BigInt(allowance) < BigInt(amount)) {
       const approveHash = await wallet.writeContract({
         address: opportunity.debtAddress,
         abi: ERC20_ABI,

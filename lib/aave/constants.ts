@@ -3,13 +3,14 @@ import type { Address, Reserve } from './types'
 /** Aave v3 Pool + oracle addresses per chain. */
 export const AAVE_MARKETS: Record<
   number,
-  { name: string; pool: Address; oracle: Address; poolDataProvider: Address }
+  { name: string; pool: Address; oracle: Address; poolDataProvider: Address; subgraphId?: string }
 > = {
   1: {
     name: 'Ethereum',
     pool: '0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2',
     oracle: '0x54586bE62E3c3580375aE3723C145253060Ca0C2',
     poolDataProvider: '0x7B4EB56E7CD4b454BA8ff71E4518426369a138a3',
+    subgraphId: 'JCNWRypm7FYwV8fx5HhzZPSFaMxgkPuw4TnR3Gpi81zk',
   },
   8453: {
     name: 'Base',
@@ -204,5 +205,16 @@ export const ERC20_ABI = [
     stateMutability: 'view',
     inputs: [{ name: 'account', type: 'address' }],
     outputs: [{ name: '', type: 'uint256' }],
+  },
+] as const
+
+/** Aave v3 price oracle — returns 8-decimal USD prices. */
+export const ORACLE_ABI = [
+  {
+    type: 'function',
+    name: 'getAssetsPrices',
+    stateMutability: 'view',
+    inputs: [{ name: 'assets', type: 'address[]' }],
+    outputs: [{ name: '', type: 'uint256[]' }],
   },
 ] as const

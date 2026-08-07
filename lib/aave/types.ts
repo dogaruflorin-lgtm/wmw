@@ -135,6 +135,8 @@ export interface BotConfig {
   watchThreshold: number
   /** Milliseconds between scans. */
   intervalMs: number
+  /** How often (in ticks) to refresh the position index from the subgraph. */
+  indexRefreshEvery: number
   chainId: number
 }
 

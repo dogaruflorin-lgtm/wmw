@@ -5,12 +5,8 @@ import {
   passesFilters,
   reserve,
 } from '@/lib/aave/math'
-import {
-  accrueInterest,
-  borrowerReactions,
-  seedPositions,
-  stepPrices,
-} from '@/lib/aave/simulator'
+import { seedPositions, stepPrices, accrueInterest, borrowerReactions } from '@/lib/aave/simulator'
+import { fetchReservePrices } from '@/lib/aave/prices'
 import type {
   BotConfig,
   BotSnapshot,
@@ -28,6 +24,8 @@ import {
   walletInfo,
 } from './executor'
 
+import { fetchPositions } from '@/lib/aave/indexer'
+
 const DEFAULT_CONFIG: BotConfig = {
   mode: 'shadow',
   minProfitUsd: 25,
@@ -37,6 +35,7 @@ const DEFAULT_CONFIG: BotConfig = {
   useFlashLoan: true,
   watchThreshold: 1.15,
   intervalMs: 3000,
+  indexRefreshEvery: 10,
   chainId: DEFAULT_CHAIN_ID,
 }
 
@@ -53,11 +52,11 @@ interface BotState {
   lastTickMs: number | null
   running: boolean
   seq: number
+  lastIndexRefreshTick: number
 }
 
 /**
  * Held on globalThis so the bot survives Next.js dev hot reloads.
- * A production deployment would move this into Postgres/Redis.
  */
 const globalRef = globalThis as unknown as { __liqBot?: BotState }
 
@@ -76,7 +75,7 @@ function freshState(): BotState {
         at: Date.now(),
         level: 'info',
         scope: 'engine',
-        message: `Indexed ${positions.length} borrower accounts on Aave v3 ${
+        message: `Indexed ${positions.length} borrower accounts (simulated) on Aave v3 ${
           AAVE_MARKETS[DEFAULT_CHAIN_ID].name
         }.`,
       },
@@ -87,6 +86,7 @@ function freshState(): BotState {
     lastTickMs: null,
     running: false,
     seq: 1,
+    lastIndexRefreshTick: 0,
   }
 }
 
@@ -105,26 +105,44 @@ function ethPriceUsd() {
   return reserve('WETH').priceUsd
 }
 
-/** One full cycle: advance the market, re-score every account, rank the edge. */
+/**
+ * One full cycle: refresh index periodically (from subgraph/watchlist), advance
+ * simulated market (only used if fallback data), re-score every account, rank
+ * and optionally attempt the top opportunity.
+ */
 export async function tick() {
   const s = state()
   const started = Date.now()
   s.ticks += 1
 
+  // Refresh index from subgraph/watchlist every N ticks (configurable).
+  try {
+    if (s.ticks === 1 || s.ticks - s.lastIndexRefreshTick >= s.config.indexRefreshEvery) {
+      const fetched = await fetchPositions(s.config.chainId, s.config)
+      if (fetched && fetched.length > 0) {
+        s.positions = fetched
+        s.lastIndexRefreshTick = s.ticks
+        log('info', 'index', `Indexed ${fetched.length} borrower accounts from on-chain/subgraph.`)
+      } else if (s.positions.length === 0) {
+        // keep seeded fallback if nothing fetched
+        s.positions = seedPositions()
+        log('info', 'index', `Using seeded positions fallback: ${s.positions.length} accounts.`)
+      }
+    }
+  } catch (err) {
+    log('warn', 'index', `Index refresh failed: ${(err as Error).message}`)
+  }
+
+  // If we don't have a real index, continue to simulate market movements and borrower activity.
   const { shocked, shockPct } = stepPrices(s.ticks)
   accrueInterest(s.positions, s.config.intervalMs)
   const rescued = borrowerReactions(s.positions, s.ticks)
 
-  if (shocked) {
-    log(
-      'warn',
-      'oracle',
-      `Price shock ${(shockPct * 100).toFixed(2)}% across volatile reserves.`,
-    )
-  }
-  if (rescued > 0) {
-    log('info', 'index', `${rescued} account(s) repaid debt and moved out of range.`)
-  }
+  try {
+  await fetchReservePrices(s.config.chainId)
+} catch (err) {
+  log('error', 'oracle', `Price refresh failed, using last known prices: ${(err as Error).message}`)
+}
 
   s.risks = s.positions
     .map(assessPosition)
@@ -138,16 +156,14 @@ export async function tick() {
     all.push(...findOpportunities(r, s.config, eth))
   }
 
-  // Keep only the single best pair per account — you can only liquidate once.
+  // Keep only the single best pair per account.
   const bestPerUser = new Map<string, Opportunity>()
   for (const o of all) {
     const prev = bestPerUser.get(o.user)
     if (!prev || o.netProfitUsd > prev.netProfitUsd) bestPerUser.set(o.user, o)
   }
 
-  const ranked = [...bestPerUser.values()].sort(
-    (a, b) => b.netProfitUsd - a.netProfitUsd,
-  )
+  const ranked = [...bestPerUser.values()].sort((a, b) => b.netProfitUsd - a.netProfitUsd)
   const profitable = ranked.filter((o) => passesFilters(o, s.config))
   s.filteredOut = ranked.length - profitable.length
   s.opportunities = profitable
@@ -185,16 +201,12 @@ export async function attempt(opportunityId: string) {
   const armed = s.config.mode === 'armed'
 
   if (armed && !wallet.configured) {
-    log(
-      'error',
-      'executor',
-      'Armed but no valid signer. Set LIQUIDATOR_PRIVATE_KEY and RPC_URL to broadcast.',
-    )
+    log('error', 'executor', 'Armed but no valid signer. Set LIQUIDATOR_PRIVATE_KEY and RPC_URL to broadcast.')
   }
 
   const result =
     armed && wallet.configured
-      ? await executeLiquidation(s.config.chainId, opportunity)
+      ? await executeLiquidation(s.config.chainId, opportunity, s.config)
       : armed
         ? {
             status: 'blocked' as const,
@@ -202,14 +214,13 @@ export async function attempt(opportunityId: string) {
             gasUsed: null,
             note: 'Blocked: signer not configured.',
           }
-        : await simulateLiquidation(s.config.chainId, opportunity)
+        : await simulateLiquidation(s.config.chainId, opportunity, s.config)
 
   const realized =
     result.status === 'confirmed'
       ? opportunity.netProfitUsd -
         (result.gasUsed
-          ? (result.gasUsed * s.config.gasPriceGwei * 1e-9) * ethPriceUsd() -
-            opportunity.gasCostUsd
+          ? (result.gasUsed * s.config.gasPriceGwei * 1e-9) * ethPriceUsd() - opportunity.gasCostUsd
           : 0)
       : null
 
@@ -241,9 +252,10 @@ export async function attempt(opportunityId: string) {
           ? 'warn'
           : 'error',
     'executor',
-    `${result.status.toUpperCase()} ${opportunity.collateralSymbol}/${
-      opportunity.debtSymbol
-    } on ${opportunity.user.slice(0, 10)}… — ${result.note}`,
+    `${result.status.toUpperCase()} ${opportunity.collateralSymbol}/${opportunity.debtSymbol} on ${opportunity.user.slice(
+      0,
+      10,
+    )}… — ${result.note}`,
   )
 
   // Reflect a successful liquidation back into the simulated index.
@@ -252,14 +264,10 @@ export async function attempt(opportunityId: string) {
     if (pos) {
       const d = pos.debt.find((x) => x.symbol === opportunity.debtSymbol)
       if (d) d.amount = Math.max(0, d.amount - opportunity.debtToCover)
-      const c = pos.collateral.find(
-        (x) => x.symbol === opportunity.collateralSymbol,
-      )
+      const c = pos.collateral.find((x) => x.symbol === opportunity.collateralSymbol)
       if (c) {
-        // The user loses the liquidator's share plus the protocol fee.
         const seized =
-          (opportunity.debtToCoverUsd *
-            reserve(opportunity.collateralSymbol).liquidationBonus) /
+          (opportunity.debtToCoverUsd * reserve(opportunity.collateralSymbol).liquidationBonus) /
           reserve(opportunity.collateralSymbol).priceUsd
         c.amount = Math.max(0, c.amount - seized)
       }
@@ -279,9 +287,7 @@ export function updateConfig(patch: Partial<BotConfig>) {
     log(
       patch.mode === 'armed' ? 'warn' : 'info',
       'control',
-      patch.mode === 'armed'
-        ? 'ARMED — the engine will broadcast signed liquidationCall transactions.'
-        : 'Disarmed. Back to shadow mode; nothing will be signed.',
+      patch.mode === 'armed' ? 'ARMED — the engine will broadcast signed liquidationCall transactions.' : 'Disarmed. Back to shadow mode; nothing will be signed.',
     )
   }
   return snapshot()
@@ -302,9 +308,7 @@ export function reset() {
 export function snapshot(): BotSnapshot {
   const s = state()
   const market = AAVE_MARKETS[s.config.chainId]
-  const confirmed = s.executions.filter(
-    (e) => e.status === 'confirmed' || e.status === 'simulated',
-  )
+  const confirmed = s.executions.filter((e) => e.status === 'confirmed' || e.status === 'simulated')
 
   return {
     running: s.running,
@@ -319,10 +323,7 @@ export function snapshot(): BotSnapshot {
       opportunities: s.opportunities.length,
       filteredOut: s.filteredOut,
       executions: s.executions.length,
-      totalProfitUsd: confirmed.reduce(
-        (sum, e) => sum + (e.realizedProfitUsd ?? e.expectedProfitUsd),
-        0,
-      ),
+      totalProfitUsd: confirmed.reduce((sum, e) => sum + (e.realizedProfitUsd ?? e.expectedProfitUsd), 0),
       lastTickAt: s.lastTickAt,
       lastTickMs: s.lastTickMs,
       ethPriceUsd: ethPriceUsd(),

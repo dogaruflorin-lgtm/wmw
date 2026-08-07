@@ -1,7 +1,7 @@
 import { HealthMeter, SeverityDot } from '@/components/health-meter'
 import { severityOf } from '@/lib/aave/math'
 import type { PositionRisk } from '@/lib/aave/types'
-import { hf, relative, shortAddress, usd } from '@/lib/format'
+import { hf, relative, shortAddress, usd, useMounted } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const LABEL: Record<string, string> = {
@@ -12,6 +12,9 @@ const LABEL: Record<string, string> = {
 }
 
 export function RiskLadder({ risks }: { risks: PositionRisk[] }) {
+  // Gate the client-only relative timestamps behind mount so the server
+  // render and client render always agree (avoids hydration mismatches).
+  const mounted = useMounted(() => true, false)
   return (
     <section aria-labelledby="ladder-heading" className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-2">
@@ -73,8 +76,8 @@ export function RiskLadder({ risks }: { risks: PositionRisk[] }) {
                 </span>
                 <span aria-hidden>·</span>
                 <span>lt {(r.blendedThreshold * 100).toFixed(1)}%</span>
-                <span aria-hidden>·</span>
-                <span>{relative(r.position.updatedAt)}</span>
+<span aria-hidden>·</span>
+                <span>{mounted ? relative(r.position.updatedAt) : '—'}</span>
               </div>
             </li>
           )

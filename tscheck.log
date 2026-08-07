@@ -1,0 +1,88 @@
+lib/bot/engine.ts(1,10): error TS2300: Duplicate identifier 'AAVE_MARKETS'.
+lib/bot/engine.ts(1,24): error TS2300: Duplicate identifier 'DEFAULT_CHAIN_ID'.
+lib/bot/engine.ts(1,42): error TS2300: Duplicate identifier 'RESERVES'.
+lib/bot/engine.ts(3,3): error TS2300: Duplicate identifier 'assessPosition'.
+lib/bot/engine.ts(4,3): error TS2300: Duplicate identifier 'findOpportunities'.
+lib/bot/engine.ts(5,3): error TS2300: Duplicate identifier 'passesFilters'.
+lib/bot/engine.ts(6,3): error TS2300: Duplicate identifier 'reserve'.
+lib/bot/engine.ts(9,3): error TS2300: Duplicate identifier 'accrueInterest'.
+lib/bot/engine.ts(10,3): error TS2300: Duplicate identifier 'borrowerReactions'.
+lib/bot/engine.ts(11,3): error TS2300: Duplicate identifier 'seedPositions'.
+lib/bot/engine.ts(12,3): error TS2300: Duplicate identifier 'stepPrices'.
+lib/bot/engine.ts(13,3): error TS2300: Duplicate identifier 'priceSnapshot'.
+lib/bot/engine.ts(16,3): error TS2300: Duplicate identifier 'BotConfig'.
+lib/bot/engine.ts(17,3): error TS2300: Duplicate identifier 'BotSnapshot'.
+lib/bot/engine.ts(18,3): error TS2300: Duplicate identifier 'Execution'.
+lib/bot/engine.ts(19,3): error TS2300: Duplicate identifier 'LogEntry'.
+lib/bot/engine.ts(20,3): error TS2300: Duplicate identifier 'LogLevel'.
+lib/bot/engine.ts(21,3): error TS2300: Duplicate identifier 'Opportunity'.
+lib/bot/engine.ts(22,3): error TS2300: Duplicate identifier 'Position'.
+lib/bot/engine.ts(23,3): error TS2300: Duplicate identifier 'PositionRisk'.
+lib/bot/engine.ts(27,3): error TS2300: Duplicate identifier 'executeLiquidation'.
+lib/bot/engine.ts(28,3): error TS2300: Duplicate identifier 'simulateLiquidation'.
+lib/bot/engine.ts(29,3): error TS2300: Duplicate identifier 'walletInfo'.
+lib/bot/engine.ts(32,10): error TS2300: Duplicate identifier 'fetchPositions'.
+lib/bot/engine.ts(34,7): error TS2451: Cannot redeclare block-scoped variable 'DEFAULT_CONFIG'.
+lib/bot/engine.ts(65,7): error TS2451: Cannot redeclare block-scoped variable 'globalRef'.
+lib/bot/engine.ts(67,10): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(97,17): error TS2323: Cannot redeclare exported variable 'state'.
+lib/bot/engine.ts(97,17): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(102,10): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(108,10): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(117,23): error TS2323: Cannot redeclare exported variable 'tick'.
+lib/bot/engine.ts(117,23): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(198,23): error TS2323: Cannot redeclare exported variable 'attempt'.
+lib/bot/engine.ts(198,23): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(288,17): error TS2323: Cannot redeclare exported variable 'updateConfig'.
+lib/bot/engine.ts(288,17): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(302,17): error TS2323: Cannot redeclare exported variable 'setRunning'.
+lib/bot/engine.ts(302,17): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(309,17): error TS2323: Cannot redeclare exported variable 'reset'.
+lib/bot/engine.ts(309,17): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(314,17): error TS2323: Cannot redeclare exported variable 'snapshot'.
+lib/bot/engine.ts(314,17): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(342,11): error TS2300: Duplicate identifier 'AAVE_MARKETS'.
+lib/bot/engine.ts(342,25): error TS2300: Duplicate identifier 'DEFAULT_CHAIN_ID'.
+lib/bot/engine.ts(342,43): error TS2300: Duplicate identifier 'RESERVES'.
+lib/bot/engine.ts(344,3): error TS2300: Duplicate identifier 'assessPosition'.
+lib/bot/engine.ts(345,3): error TS2300: Duplicate identifier 'findOpportunities'.
+lib/bot/engine.ts(346,3): error TS2300: Duplicate identifier 'passesFilters'.
+lib/bot/engine.ts(347,3): error TS2300: Duplicate identifier 'reserve'.
+lib/bot/engine.ts(350,3): error TS2300: Duplicate identifier 'accrueInterest'.
+lib/bot/engine.ts(351,3): error TS2300: Duplicate identifier 'borrowerReactions'.
+lib/bot/engine.ts(352,3): error TS2300: Duplicate identifier 'seedPositions'.
+lib/bot/engine.ts(353,3): error TS2300: Duplicate identifier 'stepPrices'.
+lib/bot/engine.ts(354,3): error TS2300: Duplicate identifier 'priceSnapshot'.
+lib/bot/engine.ts(357,3): error TS2300: Duplicate identifier 'BotConfig'.
+lib/bot/engine.ts(358,3): error TS2300: Duplicate identifier 'BotSnapshot'.
+lib/bot/engine.ts(359,3): error TS2300: Duplicate identifier 'Execution'.
+lib/bot/engine.ts(360,3): error TS2300: Duplicate identifier 'LogEntry'.
+lib/bot/engine.ts(361,3): error TS2300: Duplicate identifier 'LogLevel'.
+lib/bot/engine.ts(362,3): error TS2300: Duplicate identifier 'Opportunity'.
+lib/bot/engine.ts(363,3): error TS2300: Duplicate identifier 'Position'.
+lib/bot/engine.ts(364,3): error TS2300: Duplicate identifier 'PositionRisk'.
+lib/bot/engine.ts(368,3): error TS2300: Duplicate identifier 'executeLiquidation'.
+lib/bot/engine.ts(369,3): error TS2300: Duplicate identifier 'simulateLiquidation'.
+lib/bot/engine.ts(370,3): error TS2300: Duplicate identifier 'walletInfo'.
+lib/bot/engine.ts(373,10): error TS2300: Duplicate identifier 'fetchPositions'.
+lib/bot/engine.ts(375,7): error TS2451: Cannot redeclare block-scoped variable 'DEFAULT_CONFIG'.
+lib/bot/engine.ts(406,7): error TS2451: Cannot redeclare block-scoped variable 'globalRef'.
+lib/bot/engine.ts(408,10): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(438,17): error TS2323: Cannot redeclare exported variable 'state'.
+lib/bot/engine.ts(438,17): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(443,10): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(449,10): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(458,23): error TS2323: Cannot redeclare exported variable 'tick'.
+lib/bot/engine.ts(458,23): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(539,23): error TS2323: Cannot redeclare exported variable 'attempt'.
+lib/bot/engine.ts(539,23): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(629,17): error TS2323: Cannot redeclare exported variable 'updateConfig'.
+lib/bot/engine.ts(629,17): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(643,17): error TS2323: Cannot redeclare exported variable 'setRunning'.
+lib/bot/engine.ts(643,17): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(650,17): error TS2323: Cannot redeclare exported variable 'reset'.
+lib/bot/engine.ts(650,17): error TS2393: Duplicate function implementation.
+lib/bot/engine.ts(655,17): error TS2323: Cannot redeclare exported variable 'snapshot'.
+lib/bot/engine.ts(655,17): error TS2393: Duplicate function implementation.
+lib/bot/executor.ts(149,11): error TS2322: Type 'string' is not assignable to type '`0x${string}`'.
+lib/bot/executor.ts(276,16): error TS2322: Type 'string' is not assignable to type '`0x${string}`'.

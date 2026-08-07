@@ -10,6 +10,7 @@ const NUMERIC_KEYS = [
   'gasLimit',
   'watchThreshold',
   'intervalMs',
+  'indexRefreshEvery',
   'chainId',
 ] as const
 
